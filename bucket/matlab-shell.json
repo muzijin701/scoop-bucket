@@ -1,12 +1,12 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Interactive terminal MATLAB CLI (msh / matlab-shell)",
   "homepage": "https://github.com/muzijin701/matlab-shell",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/muzijin701/matlab-shell/releases/download/v0.1.0/matlab-shell-0.1.0-windows-x86_64.zip",
-      "hash": "9ccef97dba8d5588178ff94380e7af2dec92478936a8cdc42a7ffd9c216b2f79"
+      "url": "https://github.com/muzijin701/matlab-shell/releases/download/v0.1.1/matlab-shell-0.1.1-windows-x86_64.zip",
+      "hash": "a1193f465d4eed54615052235c3d31438be133ca6a0d549d0a6122906d0ff341"
     }
   },
   "bin": [
