@@ -13,7 +13,11 @@
     }
   },
   "bin": [
-    "wx-mini-video.exe"
+    "wx-mini-video.exe",
+    [
+      "wx-mini-video.exe",
+      "wxmv"
+    ]
   ],
   "shortcuts": [
     [
