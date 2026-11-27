@@ -8,9 +8,11 @@
 
 ```powershell
 scoop bucket add muzijin701 https://github.com/muzijin701/scoop-bucket
-scoop install muzijin701/matlab-shell
+scoop install muzijin701/<软件名>
 ```
 
 ## 收录软件
 
 - [`matlab-shell`](https://github.com/muzijin701/matlab-shell)：终端交互式 MATLAB CLI（`msh` / `matlab-shell`）
+- [`wx-mini-video`](https://github.com/muzijin701/wx-mini-video)：微信小程序媒体嗅探与下载器
+- [`wechat-channels-downloader`](https://github.com/muzijin701/wechat-channels-downloader)：微信视频号视频与图文下载工具

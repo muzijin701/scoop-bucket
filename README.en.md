@@ -8,9 +8,11 @@ Personal Windows [Scoop](https://scoop.sh/) bucket by [muzijin701](https://githu
 
 ```powershell
 scoop bucket add muzijin701 https://github.com/muzijin701/scoop-bucket
-scoop install muzijin701/matlab-shell
+scoop install muzijin701/<app>
 ```
 
 ## Manifests
 
 - [`matlab-shell`](https://github.com/muzijin701/matlab-shell): Interactive terminal MATLAB CLI (`msh` / `matlab-shell`)
+- [`wx-mini-video`](https://github.com/muzijin701/wx-mini-video): WeChat Mini Program media sniffer and downloader TUI
+- [`wechat-channels-downloader`](https://github.com/muzijin701/wechat-channels-downloader): WeChat Channels video and image post downloader TUI
