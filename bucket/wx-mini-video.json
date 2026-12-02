@@ -26,8 +26,8 @@
     ]
   ],
   "pre_install": [
-    "\\ = Join-Path \\ data",
-    "if (Test-Path -LiteralPath \\ -PathType Container) { [System.IO.Directory]::Delete(\\, \\True) }"
+    "$portableData = Join-Path $dir 'data'",
+    "if (Test-Path -LiteralPath $portableData -PathType Container) { [System.IO.Directory]::Delete($portableData, $true) }"
   ],
   "checkver": "github",
   "autoupdate": {
@@ -35,7 +35,7 @@
       "64bit": {
         "url": "https://github.com/muzijin701/wx-mini-video/releases/download/v$version/wx-mini-video-windows-amd64.zip",
         "hash": {
-          "url": "\\/SHA256SUMS.txt"
+          "url": "$baseurl/SHA256SUMS.txt"
         }
       }
     }
