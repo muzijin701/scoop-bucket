@@ -1,12 +1,12 @@
 {
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Interactive terminal MATLAB workspace (TUI)",
   "homepage": "https://github.com/muzijin701/matlab-shell",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/muzijin701/matlab-shell/releases/download/v0.3.0/matlab-shell-0.3.0-windows-x86_64.zip",
-      "hash": "cae2f558ecbdc820481f778a70e90eba5c61e5804ab585d6ad05176639e0d350"
+      "url": "https://github.com/muzijin701/matlab-shell/releases/download/v0.3.1/matlab-shell-0.3.1-windows-x86_64.zip",
+      "hash": "2f436526a8b08dd347a9c2aa79d8cf62fa2274008acd8301582c2105280e039e"
     }
   },
   "bin": [
