@@ -25,9 +25,8 @@
       "微信小程序媒体下载器"
     ]
   ],
-  "pre_install": [
-    "$portableData = Join-Path $dir 'data'",
-    "if (Test-Path -LiteralPath $portableData -PathType Container) { [System.IO.Directory]::Delete($portableData, $true) }"
+  "post_install": [
+    "Remove-Item \"$dir\\data\" -Recurse -Force -ErrorAction SilentlyContinue"
   ],
   "checkver": "github",
   "autoupdate": {

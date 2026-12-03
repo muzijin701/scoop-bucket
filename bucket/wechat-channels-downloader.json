@@ -22,9 +22,8 @@
       "微信视频号下载"
     ]
   ],
-  "persist": [
-    "data",
-    "downloads"
+  "post_install": [
+    "Remove-Item \"$dir\\data\" -Recurse -Force -ErrorAction SilentlyContinue"
   ],
   "checkver": "github",
   "autoupdate": {
