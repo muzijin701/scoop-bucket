@@ -30,13 +30,6 @@
     "    [IO.Directory]::Delete($portable, $false)",
     "}"
   ],
-  "notes": [
-    "从 v0.2.0 或更早版本升级：旧登录态和下载不会自动迁移，也不会被删除。",
-    "旧数据通常在 ~/scoop/persist/wechat-channels-downloader/（Scoop 使用自定义根目录时位置不同）。",
-    "新版数据目录：~/.wechat-channels-downloader。迁移指南：https://github.com/muzijin701/wechat-channels-downloader/blob/main/docs/upgrade.md",
-    "Upgrading from v0.2.0 or earlier? Your old login state and downloads are kept; nothing is moved automatically.",
-    "Migration guide: https://github.com/muzijin701/wechat-channels-downloader/blob/main/docs/upgrade.en.md"
-  ],
   "checkver": "github",
   "autoupdate": {
     "architecture": {
