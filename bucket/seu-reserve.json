@@ -6,12 +6,17 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/muzijin701/seu-lecture-reserve-http/releases/download/v0.1.1/seu-reserve-0.1.1-windows-x86_64.zip",
-      "hash": "1e95b312742d51bff487c604c58f33b1c68d9af30a1a59ad3abacc49533ccd3f"
+      "hash": "8035daa9ede79ac30f2f2699e2bbc7267690bc77d80675862b9c1c19555b9396"
     }
   },
   "bin": "seu-reserve.exe",
   "post_install": [
-    "Remove-Item \"$dir\\data\" -Recurse -Force -ErrorAction SilentlyContinue"
+    "$portable = Join-Path $dir 'data'",
+    "$entry = Get-ChildItem -LiteralPath $dir -Force -Filter 'data' | Where-Object { $_.Name -ieq 'data' } | Select-Object -First 1",
+    "if ($entry) {",
+    "    if (-not $entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Expected an ordinary bundled data directory.' }",
+    "    [IO.Directory]::Delete($portable, $false)",
+    "}"
   ],
   "checkver": "github",
   "autoupdate": {

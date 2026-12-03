@@ -9,7 +9,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/muzijin701/wx-mini-video/releases/download/v0.3.1/wx-mini-video-0.3.1-windows-x86_64.zip",
-      "hash": "abe64b75455c632787788b03873ac651fb1520ee7567704452128692e098bbd5"
+      "hash": "405edee2dd9b9437015b5760ec7a929a1b259d5e2f07dec94eb8ecb094e4b32f"
     }
   },
   "bin": [
@@ -26,7 +26,12 @@
     ]
   ],
   "post_install": [
-    "Remove-Item \"$dir\\data\" -Recurse -Force -ErrorAction SilentlyContinue"
+    "$portable = Join-Path $dir 'data'",
+    "$entry = Get-ChildItem -LiteralPath $dir -Force -Filter 'data' | Where-Object { $_.Name -ieq 'data' } | Select-Object -First 1",
+    "if ($entry) {",
+    "    if (-not $entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Expected an ordinary bundled data directory.' }",
+    "    [IO.Directory]::Delete($portable, $false)",
+    "}"
   ],
   "checkver": "github",
   "autoupdate": {

@@ -6,7 +6,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/muzijin701/matlab-shell/releases/download/v0.3.1/matlab-shell-0.3.1-windows-x86_64.zip",
-      "hash": "2f436526a8b08dd347a9c2aa79d8cf62fa2274008acd8301582c2105280e039e"
+      "hash": "f89c0097eec99163657e2d232c913cdaef93ae465506602c9204f4b810da23b0"
     }
   },
   "bin": [
@@ -14,7 +14,12 @@
     "matlab-shell.exe"
   ],
   "post_install": [
-    "Remove-Item \"$dir\\data\" -Recurse -Force -ErrorAction SilentlyContinue"
+    "$portable = Join-Path $dir 'data'",
+    "$entry = Get-ChildItem -LiteralPath $dir -Force -Filter 'data' | Where-Object { $_.Name -ieq 'data' } | Select-Object -First 1",
+    "if ($entry) {",
+    "    if (-not $entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Expected an ordinary bundled data directory.' }",
+    "    [IO.Directory]::Delete($portable, $false)",
+    "}"
   ],
   "checkver": "github",
   "autoupdate": {

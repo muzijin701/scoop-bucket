@@ -6,7 +6,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/muzijin701/wechat-channels-downloader/releases/download/v0.2.1/wechat-channels-downloader-0.2.1-windows-x86_64.zip",
-      "hash": "51ed24f8204bf4883e687df0e5595ff0353069615ad8937b7c26f32c91455e30"
+      "hash": "dcca944392c5fc7559ebee84a6a1b95189ed6e1af0025b69f5761d1f199c332d"
     }
   },
   "bin": [
@@ -23,7 +23,19 @@
     ]
   ],
   "post_install": [
-    "Remove-Item \"$dir\\data\" -Recurse -Force -ErrorAction SilentlyContinue"
+    "$portable = Join-Path $dir 'data'",
+    "$entry = Get-ChildItem -LiteralPath $dir -Force -Filter 'data' | Where-Object { $_.Name -ieq 'data' } | Select-Object -First 1",
+    "if ($entry) {",
+    "    if (-not $entry.PSIsContainer -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Expected an ordinary bundled data directory.' }",
+    "    [IO.Directory]::Delete($portable, $false)",
+    "}"
+  ],
+  "notes": [
+    "从 v0.2.0 或更早版本升级：旧登录态和下载不会自动迁移，也不会被删除。",
+    "旧数据通常在 ~/scoop/persist/wechat-channels-downloader/（Scoop 使用自定义根目录时位置不同）。",
+    "新版数据目录：~/.wechat-channels-downloader。迁移指南：https://github.com/muzijin701/wechat-channels-downloader/blob/main/docs/upgrade.md",
+    "Upgrading from v0.2.0 or earlier? Your old login state and downloads are kept; nothing is moved automatically.",
+    "Migration guide: https://github.com/muzijin701/wechat-channels-downloader/blob/main/docs/upgrade.en.md"
   ],
   "checkver": "github",
   "autoupdate": {
