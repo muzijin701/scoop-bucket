@@ -1,12 +1,12 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "SEU lecture reservation console (seu-reserve)",
   "homepage": "https://github.com/muzijin701/seu-lecture-reserve-http",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/muzijin701/seu-lecture-reserve-http/releases/download/v0.1.0/seu-reserve-0.1.0-windows-x86_64.zip",
-      "hash": "21dd07321ead3077d52b70c34b04c88ae32fa33f30d76919404d64f1d0d97500"
+      "url": "https://github.com/muzijin701/seu-lecture-reserve-http/releases/download/v0.1.1/seu-reserve-0.1.1-windows-x86_64.zip",
+      "hash": "1e95b312742d51bff487c604c58f33b1c68d9af30a1a59ad3abacc49533ccd3f"
     }
   },
   "bin": "seu-reserve.exe",
