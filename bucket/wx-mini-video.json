@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "WeChat Mini Program media sniffer and downloader TUI (Windows & macOS)",
   "homepage": "https://github.com/muzijin701/wx-mini-video",
   "license": "MIT",
@@ -10,8 +10,8 @@
   ],
   "architecture": {
     "64bit": {
-      "url": "https://github.com/muzijin701/wx-mini-video/releases/download/v1.0.0/wx-mini-video-1.0.0-windows-x86_64.zip",
-      "hash": "2b2939ca0766c54f27fd3faf7bb7d008b2c9d2a434dca11ddaa1928cf8d7995e"
+      "url": "https://github.com/muzijin701/wx-mini-video/releases/download/v1.0.1/wx-mini-video-1.0.1-windows-x86_64.zip",
+      "hash": "128b7268d7dec5aa9e3b26e1145094522352ec3559e59db56b69c1ad393f838f"
     }
   },
   "bin": [
