@@ -1,6 +1,6 @@
-[中文](README.md)
-
 # scoop-bucket
+
+[简体中文](README.md)
 
 Personal Windows [Scoop](https://scoop.sh/) bucket by [muzijin701](https://github.com/muzijin701).
 

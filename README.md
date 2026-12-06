@@ -1,6 +1,6 @@
-[English](README.en.md)
-
 # scoop-bucket
+
+[English](README.en.md)
 
 [muzijin701](https://github.com/muzijin701) 的个人 Windows [Scoop](https://scoop.sh/) 软件源。
 
