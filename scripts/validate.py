@@ -3,8 +3,11 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from update_releases import ARGUS_REPO, argus_portable_urls
+
 
 ROOT = Path(__file__).resolve().parents[1]
+BUNDLED_DATA_APPS = {"matlab-shell", "seu-reserve", "wechat-channels-downloader", "wx-mini-video"}
 
 
 def reject_json_constant(value):
@@ -28,8 +31,6 @@ def validate_manifest(path):
     )
     architecture = manifest["architecture"]
     require_fields(architecture, ("64bit",), "architecture")
-    windows = architecture["64bit"]
-    require_fields(windows, ("url", "hash"), "architecture.64bit")
 
     license_id = manifest["license"]
     if isinstance(license_id, dict):
@@ -37,24 +38,41 @@ def validate_manifest(path):
     if not isinstance(license_id, str) or license_id.strip().casefold() in ("", "unknown"):
         raise ValueError("license must specify a known identifier")
 
-    sha256 = windows["hash"]
-    if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
-        raise ValueError("architecture.64bit.hash must be a lowercase SHA-256 digest")
-
     version = manifest["version"]
-    url = windows["url"]
-    if not isinstance(version, str) or not version.strip() or not isinstance(url, str):
-        raise ValueError("version and architecture.64bit.url must be non-empty strings")
-    release_url = urlsplit(url)
-    release_path, _, asset = release_url.path.rpartition("/")
-    if (
-        release_url.scheme != "https"
-        or not release_url.netloc
-        or not release_path.endswith(f"/releases/download/v{version}")
-        or not re.search(rf"(?<![0-9.]){re.escape(version)}(?![0-9]|\.[0-9])", asset)
-    ):
-        raise ValueError(f"architecture.64bit.url must use v{version} in the release tag and {version} in the asset name")
+    if not isinstance(version, str) or not version.strip():
+        raise ValueError("version must be a non-empty string")
+    for arch, package in architecture.items():
+        location = f"architecture.{arch}"
+        require_fields(package, ("url", "hash"), location)
+        if not isinstance(package["hash"], str) or not re.fullmatch(r"[0-9a-f]{64}", package["hash"]):
+            raise ValueError(f"{location}.hash must be a lowercase SHA-256 digest")
+        if not isinstance(package["url"], str):
+            raise ValueError(f"{location}.url must be a string")
+        release_url = urlsplit(package["url"])
+        release_path, _, asset = release_url.path.rpartition("/")
+        if (
+            release_url.scheme != "https"
+            or not release_url.netloc
+            or not release_path.endswith(f"/releases/download/v{version}")
+            or not re.search(rf"(?<![0-9.]){re.escape(version)}(?![0-9]|\.[0-9])", asset)
+        ):
+            raise ValueError(f"{location}.url must use v{version} in the release tag and {version} in the asset name")
 
+    if path.stem == "argus":
+        expected = argus_portable_urls(version)
+        if manifest["homepage"] != f"https://github.com/{ARGUS_REPO}" or {
+            arch: item["url"] for arch, item in architecture.items()
+        } != expected:
+            raise ValueError("Argus must use the x64 and ARM64 official portable artifacts")
+        if manifest["bin"] != "argus.exe" or manifest.get("shortcuts") != [["argus.exe", "Argus"]]:
+            raise ValueError("Argus must use the stable argus.exe name")
+        if any(manifest.get(hook) for hook in (
+            "installer", "uninstaller", "pre_install", "post_install", "pre_uninstall", "post_uninstall"
+        )):
+            raise ValueError("Argus must not run install or uninstall hooks")
+
+    if path.stem not in BUNDLED_DATA_APPS:
+        return
     post_install = manifest.get("post_install")
     if isinstance(post_install, str):
         post_install = [post_install]

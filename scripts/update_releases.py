@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 OWNER = "muzijin701"
+ARGUS_REPO = "Ray-lea/Argus"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 FORMULA_VERSION = re.compile(r'(?m)^  version "(' + VERSION + r')"$')
 FORMULA_ASSET = re.compile(
@@ -29,9 +30,14 @@ def open_url(url, api=False):
     return urlopen(request, timeout=30)
 
 
+def argus_portable_urls(version):
+    base = f"https://github.com/{ARGUS_REPO}/releases/download/v{version}/Argus_{version}"
+    return {"64bit": f"{base}_x64.exe#/argus.exe", "arm64": f"{base}_arm64.exe#/argus.exe"}
+
+
 def latest_release(repo):
     try:
-        with open_url(f"https://api.github.com/repos/{OWNER}/{repo}/releases/latest", api=True) as response:
+        with open_url(f"https://api.github.com/repos/{repo}/releases/latest", api=True) as response:
             return json.load(response)
     except HTTPError as exc:
         if exc.code == 404:
@@ -56,9 +62,10 @@ def checksum_table(text):
 
 
 def verified_hashes(repo, version, release, urls):
-    base = f"https://github.com/{OWNER}/{repo}/releases/download/v{version}/"
+    base = f"https://github.com/{repo}/releases/download/v{version}/"
     assets = {a["name"]: a for a in release["assets"] if a["state"] == "uploaded"}
-    files = ["SHA256SUMS.txt", *(url.removeprefix(base) for url in urls)]
+    download_urls = [url.removesuffix("#/argus.exe") if repo == ARGUS_REPO else url for url in urls]
+    files = ["SHA256SUMS.txt", *(url.removeprefix(base) for url in download_urls)]
     for name in files:
         if not name or "/" in name or name not in assets:
             raise ValueError(f"release asset missing: {name}")
@@ -75,7 +82,7 @@ def verified_hashes(repo, version, release, urls):
         if expected is None:
             raise ValueError(f"SHA-256 missing: {name}")
         digest = hashlib.sha256()
-        with open_url(url) as response:
+        with open_url(base + name) as response:
             for block in iter(lambda: response.read(1024 * 1024), b""):
                 digest.update(block)
         if digest.hexdigest() != expected:
@@ -85,7 +92,7 @@ def verified_hashes(repo, version, release, urls):
 
 
 def newer_url(url, repo, old, new):
-    prefix = f"https://github.com/{OWNER}/{repo}/releases/download/"
+    prefix = f"https://github.com/{repo}/releases/download/"
     match = re.fullmatch(re.escape(prefix + f"v{old}/") + r"([A-Za-z0-9._-]+)", url)
     if not match or match[1].count(f"-{old}-") != 1:
         raise ValueError(f"unsupported versioned asset URL: {url}")
@@ -113,10 +120,20 @@ def update_text(path, original):
         old = versions[0]
         homepage = homepage_lines[0]
         current_urls = [match[2] for match in matches]
-    project = re.fullmatch(rf"https://github\.com/{OWNER}/([A-Za-z0-9_.-]+)", homepage)
-    if not project or not re.fullmatch(VERSION, old) or not current_urls:
-        raise ValueError("unsupported upstream, version, or empty package list")
-    repo = project[1]
+    if not re.fullmatch(VERSION, old) or not current_urls:
+        raise ValueError("unsupported version or empty package list")
+    is_argus = is_scoop and path.name == "argus.json"
+    if is_argus:
+        expected = argus_portable_urls(old)
+        current = {arch: item["url"] for arch, item in manifest["architecture"].items()}
+        if homepage != f"https://github.com/{ARGUS_REPO}" or current != expected:
+            raise ValueError("Argus must use both official portable artifacts")
+        repo = ARGUS_REPO
+    else:
+        project = re.fullmatch(rf"https://github\.com/{OWNER}/([A-Za-z0-9_.-]+)", homepage)
+        if not project:
+            raise ValueError("unsupported upstream")
+        repo = f"{OWNER}/{project[1]}"
     release = latest_release(repo)
     if release is None or release["draft"] or release["prerelease"]:
         return None
@@ -126,7 +143,10 @@ def update_text(path, original):
     new = version[1]
     if tuple(map(int, new.split("."))) <= tuple(map(int, old.split("."))):
         return None
-    urls = [newer_url(url, repo, old, new) for url in current_urls]
+    if is_argus:
+        urls = [argus_portable_urls(new)[arch] for arch in manifest["architecture"]]
+    else:
+        urls = [newer_url(url, repo, old, new) for url in current_urls]
     hashes = verified_hashes(repo, new, release, urls)
     if is_scoop:
         manifest["version"] = new
