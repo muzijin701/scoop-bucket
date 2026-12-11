@@ -1,0 +1,50 @@
+name: Update software source
+
+on:
+  schedule:
+    # At 20 minutes past every fourth hour (UTC).
+    - cron: '20 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Commit verified updates to main (unchecked = report only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-software-source
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'muzijin701/scoop-bucket' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test updater with offline release fixtures
+        run: python3 -B scripts/test_update_releases.py
+      - name: Prepare verified release updates in the runner checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/update_releases.py --apply
+      - name: Validate before pushing
+        run: |
+          python3 -B scripts/validate.py
+          git diff --check
+      - name: Commit and push verified updates
+        if: github.event_name == 'schedule' || inputs.publish
+        run: |
+          git add -- bucket/*.json
+          if git diff --cached --quiet; then
+            echo "No verified updates to publish."
+            exit 0
+          fi
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore: update Scoop manifests"
+          git push origin HEAD:refs/heads/main

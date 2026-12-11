@@ -28,3 +28,5 @@ scoop uninstall muzijin701/<app>
 ## Package updates
 
 Update the manifest only after the upstream GitHub Release is public. Use the matching release asset, verify its SHA-256, and keep any upgrade or data-migration notes. Package updates must not remove user data.
+
+GitHub Actions checks upstream stable releases every four hours. Each package is updated independently: the required assets must be available, their SHA-256 hashes must match `SHA256SUMS.txt`, and the repository checks must pass before the bot pushes to `main`. If there is no newer release or a package fails verification, its manifest is left unchanged. Manual runs check and report changes without pushing by default.
