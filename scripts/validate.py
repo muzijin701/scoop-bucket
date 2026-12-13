@@ -7,6 +7,9 @@ from update_releases import ARGUS_REPO, argus_portable_urls
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Transition allowlist for currently published old releases that still bundle an empty data/ directory.
+# Remove each app from this set as soon as its new release (without bundled data/) is published and synced;
+# once all four apps have transitioned, remove this legacy post_install check altogether.
 BUNDLED_DATA_APPS = {"matlab-shell", "seu-reserve", "wechat-channels-downloader", "wx-mini-video"}
 
 

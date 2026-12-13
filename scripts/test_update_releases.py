@@ -3,7 +3,6 @@
 import hashlib
 import io
 import json
-import re
 import tempfile
 from pathlib import Path
 import unittest
@@ -16,9 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OLD = "0.3.1"
 NEW = "0.3.2"
 BASE = f"https://github.com/{updater.OWNER}/matlab-shell/releases/download/v{NEW}/"
-MANIFESTS = (ROOT / "bucket").is_dir()
-PATH = ROOT / ("bucket/matlab-shell.json" if MANIFESTS else "Formula/matlab-shell.rb")
-PLATFORMS = ["windows-x86_64.zip"] if MANIFESTS else ["macos-arm64.tar.gz", "linux-x86_64.tar.gz"]
+PATH = ROOT / "bucket/matlab-shell.json"
+PLATFORMS = ["windows-x86_64.zip"]
 
 
 def fixture():
@@ -38,7 +36,7 @@ def fixture():
 class UpdateTest(unittest.TestCase):
     def setUp(self):
         current = PATH.read_text(encoding="utf-8")
-        version = re.search(r'version[" ]+[: ]* *"([0-9.]+)"', current)[1]
+        version = json.loads(current)["version"]
         self.original = current.replace(version, OLD)
         self.release, self.files = fixture()
 
@@ -57,12 +55,10 @@ class UpdateTest(unittest.TestCase):
             name = f"matlab-shell-{NEW}-{platform}"
             self.assertIn(BASE + name, content)
             self.assertIn(hashlib.sha256(self.files[name]).hexdigest(), content)
-        if MANIFESTS:
-            import json
-            self.assertEqual(json.loads(content)["post_install"], json.loads(self.original)["post_install"])
-            self.assertEqual(json.loads(content)["notes"], json.loads(self.original)["notes"])
-        else:
-            self.assertEqual(content.split("  def install", 1)[1], self.original.split("  def install", 1)[1])
+        before = json.loads(self.original)
+        after = json.loads(content)
+        self.assertEqual(after.get("post_install"), before.get("post_install"))
+        self.assertEqual(after.get("notes"), before.get("notes"))
 
     def test_missing_package(self):
         self.release["assets"].pop(0)
@@ -108,21 +104,16 @@ class UpdateTest(unittest.TestCase):
                 self.assertIn(BASE, updated)
                 self.assertNotEqual(updated, self.original)
 
-    @unittest.skipIf(MANIFESTS, "top-level formula is specific to Homebrew")
-    def test_top_level_url_followed_by_version_then_sha256(self):
-        file = ROOT / "Formula/wx-mini-video.rb"
-        text = file.read_text(encoding="utf-8")
-        old = updater.FORMULA_VERSION.search(text)[1]
-        new = f"{int(old.split('.')[0]) + 1}.0.0"
-        url = f"https://github.com/{updater.OWNER}/wx-mini-video/releases/download/v{new}/wx-mini-video-{new}-macos-universal-unsigned.zip"
-        digest = hashlib.sha256(b"wx").hexdigest()
-        release = {"draft": False, "prerelease": False, "tag_name": f"v{new}"}
-        with patch.object(updater, "latest_release", return_value=release), patch.object(
-            updater, "verified_hashes", return_value={url: digest}
-        ):
-            updated, version = updater.update_text(file, text)
-        self.assertEqual(version, new)
-        self.assertIn(f'  url "{url}"\n  version "{new}"\n  sha256 "{digest}"', updated)
+    def test_validate_transition_manifest_with_and_without_bundled_data(self):
+        manifest = json.loads(self.original)
+        manifest.pop("post_install", None)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "matlab-shell.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "post_install"):
+                validate.validate_manifest(path)
+            with patch.object(validate, "BUNDLED_DATA_APPS", validate.BUNDLED_DATA_APPS - {"matlab-shell"}):
+                validate.validate_manifest(path)
 
 
 

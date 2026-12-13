@@ -1,4 +1,4 @@
-"""Update only release version, download URL and SHA-256 in this software source."""
+"""Update only release version, download URL and SHA-256 in Scoop manifests."""
 
 import argparse
 import hashlib
@@ -13,11 +13,6 @@ ROOT = Path(__file__).resolve().parents[1]
 OWNER = "muzijin701"
 ARGUS_REPO = "Ray-lea/Argus"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
-FORMULA_VERSION = re.compile(r'(?m)^  version "(' + VERSION + r')"$')
-FORMULA_ASSET = re.compile(
-    r'(?m)^([ ]+)url "([^"\r\n]+)"\n((?:\1version "[^"\r\n]+"\n)?)'
-    r'\1sha256 "([0-9a-fA-F]{64})"$'
-)
 
 
 def open_url(url, api=False):
@@ -100,29 +95,14 @@ def newer_url(url, repo, old, new):
 
 
 def update_text(path, original):
-    is_scoop = path.suffix == ".json"
-    if is_scoop:
-        manifest = json.loads(original)
-        old = manifest["version"]
-        homepage = manifest["homepage"]
-        packages = list(manifest["architecture"].values())
-        current_urls = [item["url"] for item in packages]
-    else:
-        versions = FORMULA_VERSION.findall(original)
-        homepage_lines = re.findall(r'(?m)^  homepage "([^"]+)"$', original)
-        matches = list(FORMULA_ASSET.finditer(original))
-        if (
-            len(versions) != 1 or len(homepage_lines) != 1
-            or len(matches) != len(re.findall(r"(?m)^ +url ", original))
-            or len(matches) != len(re.findall(r"(?m)^ +sha256 ", original))
-        ):
-            raise ValueError("unsupported formula layout")
-        old = versions[0]
-        homepage = homepage_lines[0]
-        current_urls = [match[2] for match in matches]
+    manifest = json.loads(original)
+    old = manifest["version"]
+    homepage = manifest["homepage"]
+    packages = list(manifest["architecture"].values())
+    current_urls = [item["url"] for item in packages]
     if not re.fullmatch(VERSION, old) or not current_urls:
         raise ValueError("unsupported version or empty package list")
-    is_argus = is_scoop and path.name == "argus.json"
+    is_argus = path.name == "argus.json"
     if is_argus:
         expected = argus_portable_urls(old)
         current = {arch: item["url"] for arch, item in manifest["architecture"].items()}
@@ -148,29 +128,19 @@ def update_text(path, original):
     else:
         urls = [newer_url(url, repo, old, new) for url in current_urls]
     hashes = verified_hashes(repo, new, release, urls)
-    if is_scoop:
-        manifest["version"] = new
-        for item, url in zip(packages, urls):
-            item.update(url=url, hash=hashes[url])
-        return json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", new
-    updated_urls = dict(zip(current_urls, urls))
-
-    def replace_asset(match):
-        indent, old_url, middle, _ = match.groups()
-        url = updated_urls[old_url]
-        return f'{indent}url "{url}"\n{middle}{indent}sha256 "{hashes[url]}"'
-
-    updated = FORMULA_ASSET.sub(replace_asset, original)
-    return FORMULA_VERSION.sub(f'  version "{new}"', updated), new
+    manifest["version"] = new
+    for item, url in zip(packages, urls):
+        item.update(url=url, hash=hashes[url])
+    return json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", new
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Write verified changes; default is read-only.")
     args = parser.parse_args()
-    files = sorted([*ROOT.glob("bucket/*.json"), *ROOT.glob("Formula/*.rb")])
+    files = sorted(ROOT.glob("bucket/*.json"))
     if not files:
-        parser.error("no manifests or formulae found")
+        parser.error("no manifests found")
     for path in files:
         try:
             result = update_text(path, path.read_text(encoding="utf-8"))
