@@ -1,10 +1,11 @@
-"""Update only release version, download URL and SHA-256 in Scoop manifests."""
+"""Update verified release versions, URLs, SHA-256 hashes and versioned extraction paths."""
 
 import argparse
 import hashlib
 import json
 import os
 import re
+from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -12,6 +13,9 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 OWNER = "muzijin701"
 ARGUS_REPO = "Ray-lea/Argus"
+MDM_REPO = "anefzaoui/misterdownloadmanager"
+PECOFENCE_REPO = "DayuanJiang/PecoFence"
+EXTERNAL_REPOS = {"argus": ARGUS_REPO, "mdm": MDM_REPO, "pecofence": PECOFENCE_REPO}
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 
 
@@ -25,9 +29,31 @@ def open_url(url, api=False):
     return urlopen(request, timeout=30)
 
 
-def argus_portable_urls(version):
-    base = f"https://github.com/{ARGUS_REPO}/releases/download/v{version}/Argus_{version}"
-    return {"64bit": f"{base}_x64.exe#/argus.exe", "arm64": f"{base}_arm64.exe#/argus.exe"}
+def mdm_dir(version):
+    return f"MisterDownloadManager-{version}-x64"
+
+
+def external_urls(repo, version):
+    base = f"https://github.com/{repo}/releases/download/v{version}/"
+    if repo == ARGUS_REPO:
+        return {
+            arch: f"{base}Argus_{version}_{cpu}.exe#/argus.exe"
+            for arch, cpu in (("64bit", "x64"), ("arm64", "arm64"))
+        }
+    if repo == MDM_REPO:
+        return {"64bit": f"{base}{mdm_dir(version)}.zip"}
+    if repo == PECOFENCE_REPO:
+        return {"64bit": f"{base}pecofence-v{version}-x64-portable.zip"}
+    raise ValueError("unsupported upstream")
+
+
+def check_external_release(repo, manifest):
+    version = manifest["version"]
+    current = {arch: item["url"] for arch, item in manifest["architecture"].items()}
+    if manifest["homepage"] != f"https://github.com/{repo}" or current != external_urls(repo, version):
+        raise ValueError(f"expected official release artifacts for {repo}")
+    if repo == MDM_REPO and manifest.get("extract_dir") != mdm_dir(version):
+        raise ValueError("MDM extract_dir must match the plain x64 ZIP")
 
 
 def latest_release(repo):
@@ -47,7 +73,7 @@ def checksum_table(text):
             continue
         match = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](.+)", line)
         if not match:
-            raise ValueError("unrecognized SHA256SUMS.txt line")
+            raise ValueError("unrecognized SHA-256 checksum line")
         digest, name = match.groups()
         name = name.removeprefix("./")
         if name in checksums:
@@ -60,19 +86,21 @@ def verified_hashes(repo, version, release, urls):
     base = f"https://github.com/{repo}/releases/download/v{version}/"
     assets = {a["name"]: a for a in release["assets"] if a["state"] == "uploaded"}
     download_urls = [url.removesuffix("#/argus.exe") if repo == ARGUS_REPO else url for url in urls]
-    files = ["SHA256SUMS.txt", *(url.removeprefix(base) for url in download_urls)]
-    for name in files:
+    names = [url.removeprefix(base) for url in download_urls]
+    # PecoFence publishes a named checksum alongside its single x64 ZIP.
+    checksum_file = names[0] + ".sha256" if repo == PECOFENCE_REPO else "SHA256SUMS.txt"
+    for name in [checksum_file, *names]:
         if not name or "/" in name or name not in assets:
             raise ValueError(f"release asset missing: {name}")
         if assets[name]["browser_download_url"] != base + name:
             raise ValueError(f"unexpected release asset URL: {name}")
-    with open_url(base + "SHA256SUMS.txt") as response:
+    with open_url(base + checksum_file) as response:
         text = response.read(1024 * 1024 + 1)
     if len(text) > 1024 * 1024:
-        raise ValueError("SHA256SUMS.txt exceeds size limit")
+        raise ValueError(f"{checksum_file} exceeds size limit")
     checksums = checksum_table(text.decode("utf-8-sig"))
     result = {}
-    for url, name in zip(urls, files[1:]):
+    for url, name in zip(urls, names):
         expected = checksums.get(name)
         if expected is None:
             raise ValueError(f"SHA-256 missing: {name}")
@@ -102,13 +130,10 @@ def update_text(path, original):
     current_urls = [item["url"] for item in packages]
     if not re.fullmatch(VERSION, old) or not current_urls:
         raise ValueError("unsupported version or empty package list")
-    is_argus = path.name == "argus.json"
-    if is_argus:
-        expected = argus_portable_urls(old)
-        current = {arch: item["url"] for arch, item in manifest["architecture"].items()}
-        if homepage != f"https://github.com/{ARGUS_REPO}" or current != expected:
-            raise ValueError("Argus must use both official portable artifacts")
-        repo = ARGUS_REPO
+    external = EXTERNAL_REPOS.get(path.stem)
+    if external:
+        repo = external
+        check_external_release(repo, manifest)
     else:
         project = re.fullmatch(rf"https://github\.com/{OWNER}/([A-Za-z0-9_.-]+)", homepage)
         if not project:
@@ -123,12 +148,15 @@ def update_text(path, original):
     new = version[1]
     if tuple(map(int, new.split("."))) <= tuple(map(int, old.split("."))):
         return None
-    if is_argus:
-        urls = [argus_portable_urls(new)[arch] for arch in manifest["architecture"]]
+    if external:
+        expected = external_urls(repo, new)
+        urls = [expected[arch] for arch in manifest["architecture"]]
     else:
         urls = [newer_url(url, repo, old, new) for url in current_urls]
     hashes = verified_hashes(repo, new, release, urls)
     manifest["version"] = new
+    if repo == MDM_REPO:
+        manifest["extract_dir"] = mdm_dir(new)
     for item, url in zip(packages, urls):
         item.update(url=url, hash=hashes[url])
     return json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", new
@@ -144,7 +172,7 @@ def main():
     for path in files:
         try:
             result = update_text(path, path.read_text(encoding="utf-8"))
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
             print(f"::warning::{path.name}: skipped ({exc})")
             continue
         if result is None:

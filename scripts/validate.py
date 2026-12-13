@@ -3,11 +3,11 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from update_releases import ARGUS_REPO, argus_portable_urls
+from update_releases import EXTERNAL_REPOS, PECOFENCE_REPO, check_external_release, external_urls, mdm_dir
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NO_HOOK_APPS = {"argus", "matlab-shell", "seu-reserve", "wechat-channels-downloader", "wx-mini-video"}
+HOOKS = {"installer", "uninstaller", "pre_install", "post_install", "pre_uninstall", "post_uninstall"}
 
 
 def reject_json_constant(value):
@@ -58,19 +58,35 @@ def validate_manifest(path):
         ):
             raise ValueError(f"{location}.url must use v{version} in the release tag and {version} in the asset name")
 
+    if any(HOOKS.intersection(section) for section in (manifest, *architecture.values())):
+        raise ValueError(f"{path.stem} must not run install or uninstall hooks")
+
+    repo = EXTERNAL_REPOS.get(path.stem)
+    if repo:
+        check_external_release(repo, manifest)
+        checksum = "$url.sha256" if repo == PECOFENCE_REPO else "$baseurl/SHA256SUMS.txt"
+        expected = {
+            arch: {"url": url, "hash": {"url": checksum}}
+            for arch, url in external_urls(repo, "$version").items()
+        }
+        require_fields(manifest["autoupdate"], ("architecture",), "autoupdate")
+        if manifest["autoupdate"]["architecture"] != expected:
+            raise ValueError(f"{path.stem} autoupdate must use the official release and checksum URLs")
+
     if path.stem == "argus":
-        expected = argus_portable_urls(version)
-        if manifest["homepage"] != f"https://github.com/{ARGUS_REPO}" or {
-            arch: item["url"] for arch, item in architecture.items()
-        } != expected:
-            raise ValueError("Argus must use the x64 and ARM64 official portable artifacts")
         if manifest["bin"] != "argus.exe" or manifest.get("shortcuts") != [["argus.exe", "Argus"]]:
             raise ValueError("Argus must use the stable argus.exe name")
-
-    if path.stem in NO_HOOK_APPS and any(manifest.get(hook) for hook in (
-        "installer", "uninstaller", "pre_install", "post_install", "pre_uninstall", "post_uninstall"
-    )):
-        raise ValueError(f"{path.stem} must not run install or uninstall hooks")
+    elif path.stem == "mdm":
+        if manifest["autoupdate"].get("extract_dir") != mdm_dir("$version") or "persist" in manifest:
+            raise ValueError("MDM must update extract_dir and use AppData without portable persistence")
+    elif path.stem == "pecofence":
+        if manifest.get("persist") != "config" or "extract_dir" in manifest:
+            raise ValueError("PecoFence must use the ZIP root and persist config")
+        if (
+            ["pecofence.exe", "pecofence", "--portable"] not in manifest["bin"]
+            or manifest.get("shortcuts") != [["pecofence.exe", "PecoFence", "--portable"]]
+        ):
+            raise ValueError("PecoFence must use --portable for both GUI launchers")
 
 
 def main():

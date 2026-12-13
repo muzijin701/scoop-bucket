@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import tempfile
+from http.client import IncompleteRead
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -195,6 +196,136 @@ class ArgusUpdateTest(unittest.TestCase):
             self.manifest["post_install"] = ["Write-Host \'Unexpected hook\'"]
             path.write_text(json.dumps(self.manifest), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "must not run install or uninstall hooks"):
+                validate.validate_manifest(path)
+
+
+class DesktopZipTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "bucket").mkdir()
+        self.files = {}
+        self.releases = {}
+        self.paths = {}
+        for app, repo, name in (
+            ("mdm", "anefzaoui/misterdownloadmanager", f"MisterDownloadManager-{NEW}-x64.zip"),
+            ("pecofence", "DayuanJiang/PecoFence", f"pecofence-v{NEW}-x64-portable.zip"),
+        ):
+            path = self.root / "bucket" / f"{app}.json"
+            self.paths[app] = path
+            source = (ROOT / "bucket" / path.name).read_text(encoding="utf-8")
+            path.write_text(source.replace(json.loads(source)["version"], OLD), encoding="utf-8")
+            base = f"https://github.com/{repo}/releases/download/v{NEW}/"
+            checksum = "SHA256SUMS.txt" if app == "mdm" else name + ".sha256"
+            self.files[base + name] = name.encode()
+            digest = hashlib.sha256(name.encode()).hexdigest()
+            self.files[base + checksum] = f"{digest}  {name}\n".encode()
+            self.releases[repo] = {
+                "tag_name": f"v{NEW}", "draft": False, "prerelease": False,
+                "assets": [{"name": n, "state": "uploaded", "browser_download_url": base + n}
+                           for n in (name, checksum)],
+            }
+        self.mdm_zip = self.releases[updater.MDM_REPO]["assets"][0]["browser_download_url"]
+        self.peco_zip = self.releases[updater.PECOFENCE_REPO]["assets"][0]["browser_download_url"]
+        self.peco_sum = self.peco_zip + ".sha256"
+
+    def apply(self):
+        def download(url):
+            data = self.files[url]
+            if isinstance(data, Exception):
+                raise data
+            return io.BytesIO(data)
+
+        with (
+            patch.object(updater, "ROOT", self.root),
+            patch.object(updater, "latest_release", side_effect=self.releases.__getitem__),
+            patch.object(updater, "open_url", side_effect=download),
+            patch("sys.argv", ["update_releases.py", "--apply"]),
+            patch("sys.stdout", new_callable=io.StringIO) as output,
+        ):
+            updater.main()
+            return output.getvalue()
+
+    def test_both_zip_updates_preserve_integration(self):
+        result = self.apply()
+        self.assertNotIn("skipped", result)
+        for app, url in (("mdm", self.mdm_zip), ("pecofence", self.peco_zip)):
+            path = self.paths[app]
+            validate.validate_manifest(path)
+            after = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(after["version"], NEW)
+            self.assertEqual(after["architecture"]["64bit"], {
+                "url": url, "hash": hashlib.sha256(self.files[url]).hexdigest(),
+            })
+            if app == "mdm":
+                self.assertEqual(after["extract_dir"], f"MisterDownloadManager-{NEW}-x64")
+                self.assertNotIn("persist", after)
+                self.assertEqual(after["bin"], [
+                    [f"misterdownloadmanager{suffix}.exe", f"mdm{suffix}"]
+                    for suffix in ("", "-cli", "-mcp", "-nmhost")
+                ])
+                self.assertEqual(after["shortcuts"], [["misterdownloadmanager.exe", "Mister Download Manager"]])
+            else:
+                self.assertEqual(after["persist"], "config")
+                self.assertIn("pecofence-cli.exe", after["bin"])
+
+    def test_missing_sidecar_skips_only_pecofence(self):
+        self.releases[updater.PECOFENCE_REPO]["assets"].pop()
+        before = self.paths["pecofence"].read_bytes()
+        self.assertIn("release asset missing", self.apply())
+        self.assertEqual(self.paths["pecofence"].read_bytes(), before)
+        self.assertIn(self.mdm_zip, self.paths["mdm"].read_text(encoding="utf-8"))
+
+    def test_bad_sidecar_or_archive_keeps_old_manifest(self):
+        before = self.paths["pecofence"].read_bytes()
+        line = self.files[self.peco_sum]
+        for data, message in (
+            (line.replace(b".zip", b".exe"), "SHA-256 missing"),
+            (line + line, "duplicate SHA-256"),
+            (b"invalid", "unrecognized SHA-256"),
+            (b"0" * 64 + line[64:], "SHA-256 mismatch"),
+        ):
+            with self.subTest(message=message):
+                self.files[self.peco_sum] = data
+                self.assertIn(message, self.apply())
+                self.assertEqual(self.paths["pecofence"].read_bytes(), before)
+
+    def test_interrupted_mdm_download_does_not_block_pecofence(self):
+        self.files[self.mdm_zip] = IncompleteRead(b"partial")
+        before = self.paths["mdm"].read_bytes()
+        self.assertIn("mdm.json: skipped", self.apply())
+        self.assertEqual(self.paths["mdm"].read_bytes(), before)
+        self.assertIn(self.peco_zip, self.paths["pecofence"].read_text(encoding="utf-8"))
+
+    def test_rejects_package_substitution_before_network_access(self):
+        with patch.object(updater, "latest_release") as latest:
+            for app, path in self.paths.items():
+                original = path.read_text(encoding="utf-8")
+                if app == "mdm":
+                    wrong = original.replace("-x64.zip", "-portable.zip")
+                else:
+                    wrong = original.replace("-portable.zip", "-setup.exe")
+                with self.assertRaisesRegex(ValueError, "official release artifacts"):
+                    updater.update_text(path, wrong)
+                with self.assertRaisesRegex(ValueError, "unsupported upstream"):
+                    updater.update_text(path.with_name("other.json"), original)
+            latest.assert_not_called()
+
+    def test_rejects_hooks_and_incorrect_launch_modes(self):
+        for app, path in self.paths.items():
+            original = json.loads(path.read_text(encoding="utf-8"))
+            original["architecture"]["64bit"]["post_install"] = "unexpected"
+            path.write_text(json.dumps(original), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "must not run install or uninstall hooks"):
+                validate.validate_manifest(path)
+            del original["architecture"]["64bit"]["post_install"]
+            if app == "mdm":
+                original["persist"] = "data"
+            else:
+                original["bin"][0].pop()
+            path.write_text(json.dumps(original), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "portable"):
                 validate.validate_manifest(path)
 
 
