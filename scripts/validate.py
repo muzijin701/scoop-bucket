@@ -76,7 +76,7 @@ def validate_manifest(path):
     if path.stem == "argus":
         if manifest["bin"] != "argus.exe" or manifest.get("shortcuts") != [["argus.exe", "Argus"]]:
             raise ValueError("Argus must use the stable argus.exe name")
-    elif path.stem == "mdm":
+    elif path.stem == "misterdownloadmanager":
         if manifest["autoupdate"].get("extract_dir") != mdm_dir("$version") or "persist" in manifest:
             raise ValueError("MDM must update extract_dir and use AppData without portable persistence")
     elif path.stem == "pecofence":

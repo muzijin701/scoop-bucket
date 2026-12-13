@@ -15,7 +15,11 @@ OWNER = "muzijin701"
 ARGUS_REPO = "Ray-lea/Argus"
 MDM_REPO = "anefzaoui/misterdownloadmanager"
 PECOFENCE_REPO = "DayuanJiang/PecoFence"
-EXTERNAL_REPOS = {"argus": ARGUS_REPO, "mdm": MDM_REPO, "pecofence": PECOFENCE_REPO}
+EXTERNAL_REPOS = {
+    "argus": ARGUS_REPO,
+    "misterdownloadmanager": MDM_REPO,
+    "pecofence": PECOFENCE_REPO,
+}
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 
 

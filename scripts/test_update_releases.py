@@ -200,6 +200,8 @@ class ArgusUpdateTest(unittest.TestCase):
 
 
 class DesktopZipTest(unittest.TestCase):
+    MDM_APP = "misterdownloadmanager"
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -209,7 +211,7 @@ class DesktopZipTest(unittest.TestCase):
         self.releases = {}
         self.paths = {}
         for app, repo, name in (
-            ("mdm", "anefzaoui/misterdownloadmanager", f"MisterDownloadManager-{NEW}-x64.zip"),
+            (self.MDM_APP, "anefzaoui/misterdownloadmanager", f"MisterDownloadManager-{NEW}-x64.zip"),
             ("pecofence", "DayuanJiang/PecoFence", f"pecofence-v{NEW}-x64-portable.zip"),
         ):
             path = self.root / "bucket" / f"{app}.json"
@@ -217,7 +219,7 @@ class DesktopZipTest(unittest.TestCase):
             source = (ROOT / "bucket" / path.name).read_text(encoding="utf-8")
             path.write_text(source.replace(json.loads(source)["version"], OLD), encoding="utf-8")
             base = f"https://github.com/{repo}/releases/download/v{NEW}/"
-            checksum = "SHA256SUMS.txt" if app == "mdm" else name + ".sha256"
+            checksum = "SHA256SUMS.txt" if app == self.MDM_APP else name + ".sha256"
             self.files[base + name] = name.encode()
             digest = hashlib.sha256(name.encode()).hexdigest()
             self.files[base + checksum] = f"{digest}  {name}\n".encode()
@@ -250,7 +252,7 @@ class DesktopZipTest(unittest.TestCase):
     def test_both_zip_updates_preserve_integration(self):
         result = self.apply()
         self.assertNotIn("skipped", result)
-        for app, url in (("mdm", self.mdm_zip), ("pecofence", self.peco_zip)):
+        for app, url in ((self.MDM_APP, self.mdm_zip), ("pecofence", self.peco_zip)):
             path = self.paths[app]
             validate.validate_manifest(path)
             after = json.loads(path.read_text(encoding="utf-8"))
@@ -258,7 +260,7 @@ class DesktopZipTest(unittest.TestCase):
             self.assertEqual(after["architecture"]["64bit"], {
                 "url": url, "hash": hashlib.sha256(self.files[url]).hexdigest(),
             })
-            if app == "mdm":
+            if app == self.MDM_APP:
                 self.assertEqual(after["extract_dir"], f"MisterDownloadManager-{NEW}-x64")
                 self.assertNotIn("persist", after)
                 self.assertEqual(after["bin"], [
@@ -275,7 +277,7 @@ class DesktopZipTest(unittest.TestCase):
         before = self.paths["pecofence"].read_bytes()
         self.assertIn("release asset missing", self.apply())
         self.assertEqual(self.paths["pecofence"].read_bytes(), before)
-        self.assertIn(self.mdm_zip, self.paths["mdm"].read_text(encoding="utf-8"))
+        self.assertIn(self.mdm_zip, self.paths[self.MDM_APP].read_text(encoding="utf-8"))
 
     def test_bad_sidecar_or_archive_keeps_old_manifest(self):
         before = self.paths["pecofence"].read_bytes()
@@ -293,16 +295,17 @@ class DesktopZipTest(unittest.TestCase):
 
     def test_interrupted_mdm_download_does_not_block_pecofence(self):
         self.files[self.mdm_zip] = IncompleteRead(b"partial")
-        before = self.paths["mdm"].read_bytes()
-        self.assertIn("mdm.json: skipped", self.apply())
-        self.assertEqual(self.paths["mdm"].read_bytes(), before)
+        path = self.paths[self.MDM_APP]
+        before = path.read_bytes()
+        self.assertIn(f"{path.name}: skipped", self.apply())
+        self.assertEqual(path.read_bytes(), before)
         self.assertIn(self.peco_zip, self.paths["pecofence"].read_text(encoding="utf-8"))
 
     def test_rejects_package_substitution_before_network_access(self):
         with patch.object(updater, "latest_release") as latest:
             for app, path in self.paths.items():
                 original = path.read_text(encoding="utf-8")
-                if app == "mdm":
+                if app == self.MDM_APP:
                     wrong = original.replace("-x64.zip", "-portable.zip")
                 else:
                     wrong = original.replace("-portable.zip", "-setup.exe")
@@ -320,7 +323,7 @@ class DesktopZipTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must not run install or uninstall hooks"):
                 validate.validate_manifest(path)
             del original["architecture"]["64bit"]["post_install"]
-            if app == "mdm":
+            if app == self.MDM_APP:
                 original["persist"] = "data"
             else:
                 original["bin"][0].pop()

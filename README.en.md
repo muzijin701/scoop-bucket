@@ -21,7 +21,7 @@ scoop uninstall muzijin701/<app>
 ## Manifests
 
 - [Argus](https://github.com/Ray-lea/Argus): Modern Windows task manager and system monitor (official portable x64 / ARM64 builds)
-- [Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager) (`mdm`) supports multi-connection downloads, a CLI and optional browser integration. Uses the plain x64 ZIP.
+- [Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager) (package `misterdownloadmanager`, launch command `mdm`) supports multi-connection downloads, a CLI and optional browser integration. Uses the plain x64 ZIP.
 - [PecoFence](https://github.com/DayuanJiang/PecoFence) (`pecofence`) organizes desktop icons and folders. Uses the portable x64 ZIP.
 - [`matlab-shell`](https://github.com/muzijin701/matlab-shell): Interactive terminal MATLAB CLI (`msh` / `matlab-shell`)
 - [`wx-mini-video`](https://github.com/muzijin701/wx-mini-video): WeChat Mini Program media sniffer and downloader TUI (`wxmv` / `wx-mini-video`)
@@ -33,9 +33,11 @@ scoop uninstall muzijin701/<app>
 Run the command for each app you want. Both apps add a shortcut under **Scoop Apps** in the Start menu.
 
 ```powershell
-scoop install muzijin701/mdm
+scoop install muzijin701/misterdownloadmanager
 scoop install muzijin701/pecofence
 ```
+
+If you installed the old `mdm` package, disable any integrations as described under removal below and exit the app. Run `scoop uninstall mdm`, then install the renamed package as shown above. Existing AppData settings, tasks and command aliases stay the same.
 
 | App | Commands | Settings and data |
 | --- | --- | --- |

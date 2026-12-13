@@ -21,7 +21,7 @@ scoop uninstall muzijin701/<软件名>
 ## 收录软件
 
 - [Argus](https://github.com/Ray-lea/Argus)：现代 Windows 任务管理器和系统监控（官方免安装版，x64 / ARM64）
-- [Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager)（`mdm`）提供多线程下载、命令行和可选的浏览器集成，使用普通 x64 ZIP。
+- [Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager)（包名 `misterdownloadmanager`，启动命令 `mdm`）提供多线程下载、命令行和可选的浏览器集成，使用普通 x64 ZIP。
 - [PecoFence](https://github.com/DayuanJiang/PecoFence)（`pecofence`）用于桌面分组和文件夹管理，使用 x64 便携 ZIP。
 - [`matlab-shell`](https://github.com/muzijin701/matlab-shell)：终端交互式 MATLAB CLI（`msh` / `matlab-shell`）
 - [`wx-mini-video`](https://github.com/muzijin701/wx-mini-video)：微信小程序媒体嗅探与下载器（`wxmv` / `wx-mini-video`）
@@ -33,9 +33,11 @@ scoop uninstall muzijin701/<软件名>
 按需运行对应的安装命令。两个应用都会在开始菜单的 **Scoop Apps** 中创建快捷方式。
 
 ```powershell
-scoop install muzijin701/mdm
+scoop install muzijin701/misterdownloadmanager
 scoop install muzijin701/pecofence
 ```
+
+如果已安装旧包 `mdm`，先按下方卸载说明解除已启用的集成并退出程序，再运行 `scoop uninstall mdm`，然后按上面的新包名安装。已有 AppData 配置和任务会保留，命令别名不变。
 
 | 应用 | 命令 | 配置与数据 |
 | --- | --- | --- |
