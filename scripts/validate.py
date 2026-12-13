@@ -7,10 +7,7 @@ from update_releases import ARGUS_REPO, argus_portable_urls
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Transition allowlist for currently published old releases that still bundle an empty data/ directory.
-# Remove each app from this set as soon as its new release (without bundled data/) is published and synced;
-# once all four apps have transitioned, remove this legacy post_install check altogether.
-BUNDLED_DATA_APPS = {"matlab-shell", "seu-reserve", "wechat-channels-downloader", "wx-mini-video"}
+NO_HOOK_APPS = {"argus", "matlab-shell", "seu-reserve", "wechat-channels-downloader", "wx-mini-video"}
 
 
 def reject_json_constant(value):
@@ -69,26 +66,11 @@ def validate_manifest(path):
             raise ValueError("Argus must use the x64 and ARM64 official portable artifacts")
         if manifest["bin"] != "argus.exe" or manifest.get("shortcuts") != [["argus.exe", "Argus"]]:
             raise ValueError("Argus must use the stable argus.exe name")
-        if any(manifest.get(hook) for hook in (
-            "installer", "uninstaller", "pre_install", "post_install", "pre_uninstall", "post_uninstall"
-        )):
-            raise ValueError("Argus must not run install or uninstall hooks")
 
-    if path.stem not in BUNDLED_DATA_APPS:
-        return
-    post_install = manifest.get("post_install")
-    if isinstance(post_install, str):
-        post_install = [post_install]
-    if not isinstance(post_install, list) or not all(isinstance(line, str) for line in post_install):
-        raise ValueError("post_install must contain PowerShell commands")
-    # Find the non-recursive deletion of the data directory under the install path.
-    script = "\n".join(post_install)
-    data_path = re.search(r"(?im)^[ \t]*(\$\w+)\s*=\s*Join-Path\s+\$dir\s+(['\"])data\2\s*$", script)
-    if not data_path or not re.search(
-        rf"(?im)^[ \t]*\[IO\.Directory\]::Delete\(\s*{re.escape(data_path[1])}\s*,\s*\$false\s*\)\s*$",
-        script[data_path.end():],
-    ):
-        raise ValueError("post_install must remove the bundled data directory")
+    if path.stem in NO_HOOK_APPS and any(manifest.get(hook) for hook in (
+        "installer", "uninstaller", "pre_install", "post_install", "pre_uninstall", "post_uninstall"
+    )):
+        raise ValueError(f"{path.stem} must not run install or uninstall hooks")
 
 
 def main():

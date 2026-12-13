@@ -104,15 +104,15 @@ class UpdateTest(unittest.TestCase):
                 self.assertIn(BASE, updated)
                 self.assertNotEqual(updated, self.original)
 
-    def test_validate_transition_manifest_with_and_without_bundled_data(self):
+    def test_validate_rejects_install_hooks_for_clean_manifests(self):
         manifest = json.loads(self.original)
-        manifest.pop("post_install", None)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "matlab-shell.json"
             path.write_text(json.dumps(manifest), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "post_install"):
-                validate.validate_manifest(path)
-            with patch.object(validate, "BUNDLED_DATA_APPS", validate.BUNDLED_DATA_APPS - {"matlab-shell"}):
+            validate.validate_manifest(path)
+            manifest["post_install"] = ["Write-Host 'Unexpected hook'"]
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "must not run install or uninstall hooks"):
                 validate.validate_manifest(path)
 
 
