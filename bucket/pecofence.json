@@ -1,12 +1,12 @@
 {
-  "version": "0.5.6",
+  "version": "0.5.7",
   "description": "Windows desktop organizer with fences, live folders, tabs and search",
   "homepage": "https://github.com/DayuanJiang/PecoFence",
   "license": "Apache-2.0",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/DayuanJiang/PecoFence/releases/download/v0.5.6/pecofence-v0.5.6-x64-portable.zip",
-      "hash": "47a7926afebe126e9baa35a2cd030f7c094a46433d7ac3b022fdc0d0f84c4c88"
+      "url": "https://github.com/DayuanJiang/PecoFence/releases/download/v0.5.7/pecofence-v0.5.7-x64-portable.zip",
+      "hash": "89df8e5fd9e8208b88951a6f439b78369daafa5f3b12e6dc41d604110fe2214b"
     }
   },
   "bin": [
